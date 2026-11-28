@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-VERSION = "0.4.0 alpha"
+VERSION = "0.4.1 alpha"
 ENAME = "Prism"
 ESITE = "https://github.com/frank038/Prism"
 
@@ -48,7 +48,14 @@ else:
     HOME_CONFIG = _curr_dir
 
 sys.path.append(os.path.join(HOME_CONFIG, "langs"))
-_lang = __import__("en")
+_lang_names = GLib.get_language_names()
+_langs_application = os.listdir(os.path.join(HOME_CONFIG, "langs"))
+for l_lang in _lang_names:
+    if l_lang+".py" in _langs_application:
+        _lang = __import__(l_lang)
+        break
+else:
+    _lang = __import__("en")
 
 config_file = os.path.join(HOME_CONFIG, "configs/config.json")
 config_conf_start = { 
