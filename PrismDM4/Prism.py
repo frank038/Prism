@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 
-VERSION = "0.4.1 alpha"
+VERSION = "0.4.2 alpha"
 ENAME = "Prism"
 ESITE = "https://github.com/frank038/Prism"
+
+_COUNT = 600
 
 import sys,os
 import gi
@@ -320,7 +322,7 @@ class MainWindow(Adw.ApplicationWindow):
         file_path = None
         for i in range(0,len(self._list),3):
             file_uri = self._list[i].strip("\n")
-            file_path = self._list[i+1].strip("\n")
+            # file_path = self._list[i+1].strip("\n")
             # _speed = int(self._list[i+2].strip("\n"))
             if file_uri == _URI:# and file_path == os.path.join(dest_dir, os.path.basename(_URI)):
                 AlDial(self_main, _lang.FALREADYDOWNLOAD)
@@ -441,6 +443,7 @@ class createEntry(Gtk.Box):
         self._realname = None
         self._realsize = 0
         self._existing = 0
+        self.to_ret = -1 # glib.timeout for the label
         ########
         self._signalm = SignalObject()
         self._signalm.connect("notify::propName", self.get_real_filename)
@@ -529,6 +532,7 @@ class createEntry(Gtk.Box):
                     _w.set_label(_lang.START)
                     _w._state = 0
                     _w._thread = None
+                    self.t_cancel = 1
                     if os.path.exists(_path):
                         try:
                             _size = os.path.getsize(_path)
@@ -543,6 +547,10 @@ class createEntry(Gtk.Box):
                     _size_all = _list[1][0] + self._existing # total
                     _size_tmp = _list[1][1]  + self._existing # partial
                     GLib.idle_add(self.set_copy_lbl, _w, _size_all, _size_tmp)
+                    # if self.to_ret == -1:
+                        # self.to_ret = GLib.timeout_add(2000, self.set_copy_lbl, _w, _size_all, _size_tmp)
+                    # else:
+                        # GLib.idle_add(self.set_copy_lbl, _w, _size_all, _size_tmp)
                 elif _list[0] == "TERMINATED" and _list[1][1] == self._count:
                     _w.set_label(_lang.START)
                     _w._thread = None
@@ -551,6 +559,7 @@ class createEntry(Gtk.Box):
                     _size = _list[1][0]
                     _w._lbl.set_label(_lang.TERMINATED+" "+str(convert_size(_size)))
                     _w._completed = 1
+                    self.t_cancel = 1
                     GLib.idle_add(self.set_terminated_mark, _w)
                     if on_send_notification:
                         _app.send_notification(None, on_send_notification(_lang.TERMINATED, os.path.basename(_URI)))
@@ -558,6 +567,7 @@ class createEntry(Gtk.Box):
                     _w.set_label(_lang.START)
                     _w._thread = None
                     _w._state = 0
+                    self.t_cancel = 1
                     if os.path.exists(_path):
                         _size = os.path.getsize(_path)
                         _w._lbl.set_label("{} / {}".format(convert_size(_size), _lang.COPYABORTED))
@@ -577,8 +587,13 @@ class createEntry(Gtk.Box):
         _d = action_button._downloaded
         _size_tmp = convert_size(_t1)
         _size_all = convert_size(_tt+_d)
+        # if self.t_cancel == 0:
         action_button._lbl.set_label("{} / {}".format(_size_tmp, _size_all))
-    
+        # if self.to_ret != -1:
+            # if self.t_cancel == 1:
+                # self.to_ret == -1
+            # return not self.t_cancel
+        
     # set the mark of the completed file in the downloads file
     # (speed to -1 if terminated or to 0 if file is been deleted by the user)
     def set_terminated_mark(self, action_button, _type=1):
@@ -906,7 +921,6 @@ class createEntry(Gtk.Box):
         def signal_threadslot_c(_sign, _param,dd_count):
             _list = _signal.propList[0]
             if _list[0] == "COPY_ABORT" and dd_count == d_count:
-                # global _cancel
                 self.t_cancel = 1
                 _thread = _list[0]
                 return 1
@@ -916,7 +930,7 @@ class createEntry(Gtk.Box):
         c.setopt(pycurl.URL, url)
         c.setopt(pycurl.FOLLOWLOCATION, 1)
         c.setopt(pycurl.MAXREDIRS, 5)
-        if _speed != 0:
+        if _speed > 0:
             c.setopt(pycurl.MAX_RECV_SPEED_LARGE, int(_speed))# KB/s
         custom_headers = ['User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:58.0) Gecko/20100101 Firefox/58.0']
         c.setopt(pycurl.HTTPHEADER, custom_headers)
@@ -940,9 +954,10 @@ class createEntry(Gtk.Box):
             except:
                 frac = 0
             self.count_i += 1
-            if self.count_i == 300:
+            if self.count_i == _COUNT:
                 _signal.propList = ["COPY",[total,existing,d_count]]
                 self.count_i = 0
+            # return 1 to exit - 0 to continue
             return self.t_cancel
         #
         c.setopt(c.NOPROGRESS, False)
